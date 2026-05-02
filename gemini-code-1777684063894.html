@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="es" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cuestionario de Flujo - Escalabeds</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  min-height: 100vh; padding: 20px; color: #333;
+}
+.container { max-width: 700px; margin: 0 auto; }
+.header { text-align: center; color: #fff; padding: 30px 20px; }
+.header h1 { font-size: 28px; font-weight: 700; margin-bottom: 8px; text-shadow: 0 2px 10px rgba(0,0,0,0.2); }
+.header .meta { font-size: 14px; opacity: 0.9; }
+.progress-bar { background: rgba(255,255,255,0.3); border-radius: 10px; height: 8px; margin: 20px 0; overflow: hidden; }
+.progress-fill { background: #fff; height: 100%; width: 0%; transition: width 0.4s ease; border-radius: 10px; }
+.question { background: #fff; border-radius: 16px; padding: 30px; box-shadow: 0 10px 40px rgba(0,0,0,0.15); display: none; }
+.question.active { display: block; }
+.q-header { display: flex; justify-content: space-between; margin-bottom: 20px; font-size: 13px; color: #888; }
+.q-number { font-weight: 600; color: #667eea; }
+.q-text { font-size: 18px; font-weight: 600; line-height: 1.5; margin-bottom: 25px; color: #222; }
+.options { display: flex; flex-direction: column; gap: 12px; }
+.option-wrapper { display: flex; flex-direction: column; }
+.option {
+  display: flex; align-items: flex-start; gap: 14px; padding: 16px 18px;
+  border: 2px solid #e8e8e8; border-radius: 12px; background: #fafafa;
+  cursor: pointer; transition: all 0.2s; text-align: left; font-size: 15px; width: 100%;
+}
+.option:hover:not(.disabled) { border-color: #667eea; background: #f5f3ff; }
+.option.selected { border-color: #667eea; background: #ede9fe; }
+.option.correct { border-color: #22c55e; background: #dcfce7; }
+.option.incorrect { border-color: #ef4444; background: #fee2e2; }
+.option.disabled { cursor: default; }
+.option.show-correct { border-color: #22c55e; background: #dcfce7; }
+.opt-label {
+  display: flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; border-radius: 50%; background: #e8e8e8;
+  font-weight: 700; font-size: 14px; flex-shrink: 0;
+}
+.option.selected .opt-label { background: #667eea; color: #fff; }
+.option.correct .opt-label { background: #22c55e; color: #fff; }
+.option.incorrect .opt-label { background: #ef4444; color: #fff; }
+.option.show-correct .opt-label { background: #22c55e; color: #fff; }
+.opt-text { padding-top: 5px; line-height: 1.5; }
+.option-feedback { margin: 8px 0 4px 46px; padding: 12px 16px; border-radius: 8px; font-size: 14px; line-height: 1.5; }
+.option-feedback.correct-feedback { background: #dcfce7; border-left: 3px solid #22c55e; }
+.option-feedback.incorrect-feedback { background: #fef3f2; border-left: 3px solid #fca5a5; }
+.feedback-status { font-weight: 600; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+.feedback-status.correct { color: #166534; }
+.feedback-status.incorrect { color: #991b1b; }
+.feedback-rationale { color: #444; }
+.hint-box { margin: 12px 0; border-radius: 10px; overflow: hidden; background: #fffbeb; border: 1px solid #fcd34d; }
+.hint-toggle { width: 100%; padding: 10px 16px; background: transparent; border: none; cursor: pointer; font-size: 14px; font-weight: 600; color: #92400e; text-align: left; display: flex; align-items: center; gap: 8px; }
+.hint-content { padding: 0 16px; max-height: 0; overflow: hidden; transition: max-height 0.3s, padding 0.3s; font-size: 14px; color: #78350f; line-height: 1.5; }
+.hint-box.show .hint-content { padding: 0 16px 12px; max-height: 200px; }
+.next-btn { margin-top: 20px; width: 100%; padding: 14px; background: linear-gradient(135deg, #667eea, #764ba2); color: #fff; border: none; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; }
+.next-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(102,126,234,0.4); }
+.hidden { display: none !important; }
+.results { background: #fff; border-radius: 16px; padding: 40px; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,0.15); display: none; }
+.results.active { display: block; }
+.results h2 { font-size: 28px; margin-bottom: 10px; color: #333; }
+.results .score { font-size: 64px; font-weight: 700; color: #667eea; margin: 20px 0; }
+.restart-btn { padding: 14px 40px; background: linear-gradient(135deg, #667eea, #764ba2); color: #fff; border: none; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>Flujo Cuestionario</h1>
+    <div class="meta">10 preguntas sobre el modelo de Escalabeds</div>
+    <div class="progress-bar"><div class="progress-fill"></div></div>
+  </div>
+  <div id="quiz-container">
+    <!-- Las preguntas se generan vía JS para asegurar que los símbolos se vean bien -->
+  </div>
+  <div class="results" id="results">
+    <h2>¡Cuestionario Completado!</h2>
+    <div class="score" id="score">0%</div>
+    <div class="score-text" id="score-text"></div>
+    <button class="restart-btn" onclick="restart()">Intentar de nuevo</button>
+  </div>
+</div>
+
+<script>
+const quizData = [
+  {
+    question: "¿Cuál es el objetivo principal del modelo de simulación de flujo de caja de Escalabeds?",
+    hint: "El modelo se enfoca en la naturaleza estructural de la operación más que en el registro diario.",
+    options: [
+      { label: "A", text: "Cuantificar la tensión estructural del capital de trabajo y la 'caja atrapada'.", isCorrect: true, rationale: "El modelo busca entender cuánto capital queda inmovilizado por el desfase entre cobros y pagos." },
+      { label: "B", text: "Calcular la rentabilidad neta por cada reserva individual del mes.", isCorrect: false, rationale: "Su enfoque está en el tiempo de rotación de caja, no en la rentabilidad por reserva." },
+      { label: "C", text: "Predecir el tipo de cambio del dólar para las transacciones futuras.", isCorrect: false, rationale: "Usa el dólar como base, pero no es para predicción de divisas." },
+      { label: "D", text: "Gestionar la liquidez del día a día y registrar entradas y salidas reales.", isCorrect: false, rationale: "Esta es la función del flujo de caja quincenal." }
+    ]
+  },
+  {
+    question: "De acuerdo con el modelo, ¿en qué situación el negocio libera caja de forma natural?",
+    hint: "Relación entre el momento en que se recibe el dinero y cuando se entrega.",
+    options: [
+      { label: "A", text: "Cuando la participación de clientes con DSO alto aumenta.", isCorrect: false, rationale: "DSO alto atrapa más caja." },
+      { label: "B", text: "Cuando el DSO es mayor que el DPO.", isCorrect: false, rationale: "Si el cobro tarda más que el pago, el negocio se autofinancia." },
+      { label: "C", text: "Cuando el DPO es mayor que el DSO.", isCorrect: true, rationale: "Cobrar antes de pagar permite operar con dinero de terceros." },
+      { label: "D", text: "Cuando el Gross Profit es superior al 20%.", isCorrect: false, rationale: "La liberación depende de los tiempos, no solo del margen." }
+    ]
+  },
+  {
+    question: "En el cálculo de los días ponderados, ¿qué propósito cumple el componente -Term1/2?",
+    hint: "Piense en la factura emitida a mitad de mes.",
+    options: [
+      { label: "A", text: "Ajustar el cálculo para reflejar que las facturas se generan gradualmente.", isCorrect: true, rationale: "Ajuste matemático para el promedio de espera hasta el cierre." },
+      { label: "B", text: "Calcular el margen de error ante eventos no recurrentes.", isCorrect: false, rationale: "Es un ajuste determinista del tiempo promedio." },
+      { label: "C", text: "Penalizar al cliente por los retrasos observados.", isCorrect: false, rationale: "Los retrasos van en otro componente." },
+      { label: "D", text: "Representar los días de financiamiento de tarjetas de crédito.", isCorrect: false, rationale: "Se refiere al ciclo de facturación comercial." }
+    ]
+  },
+  {
+    question: "Si un cliente tiene 'cierre mensual más 20 días' y sin retrasos, ¿cuál es su valor de días ponderados?",
+    hint: "Fórmula: Term1 + (-Term1/2) + Term2. (30 - 15 + 20)",
+    options: [
+      { label: "A", text: "50 días", isCorrect: false, rationale: "No considera el ajuste por generación gradual." },
+      { label: "B", text: "35 días", isCorrect: true, rationale: "Cálculo: 30 - 15 + 20 = 35." },
+      { label: "C", text: "20 días", isCorrect: false, rationale: "Ignora el tiempo de acumulación previo." },
+      { label: "D", text: "15 días", isCorrect: false, rationale: "Resultado incorrecto." }
+    ]
+  },
+  {
+    question: "¿Cuál es la principal razón por la que el DPO efectivo de Contrato Propio (CP) es de solo 1 día?",
+    hint: "Limitaciones que impiden aprovechar plazos bancarios.",
+    options: [
+      { label: "A", text: "Porque el ciclo de Wex y Visa Corp es de un día.", isCorrect: false, rationale: "Sus ciclos son de 14 días, pero la operativa manda." },
+      { label: "B", text: "Debido a la insuficiencia de las líneas de crédito en las TDC.", isCorrect: true, rationale: "Obliga a pagar antes para liberar cupo y seguir operando." },
+      { label: "C", text: "Porque los hoteles exigen efectivo al check-in.", isCorrect: false, rationale: "Se paga con tarjetas virtuales (VCC)." },
+      { label: "D", text: "Porque los clientes de CP pagan muy rápido.", isCorrect: false, rationale: "El DPO es sobre proveedores, no clientes." }
+    ]
+  },
+  {
+    question: "¿Cómo calcula el modelo el monto de Cuentas por Cobrar (AR) en valor absoluto?",
+    hint: "Venta diaria por tiempo de permanencia.",
+    options: [
+      { label: "A", text: "COGS diario x DPO ponderado", isCorrect: false, rationale: "Eso calcula las Cuentas por Pagar (AP)." },
+      { label: "B", text: "Ventas mensuales / Días del mes", isCorrect: false, rationale: "Eso es solo la venta diaria." },
+      { label: "C", text: "Venta diaria x DSO ponderado", isCorrect: true, rationale: "Lo que vendes al día por lo que tardas en cobrar." },
+      { label: "D", text: "Venta diaria x (DSO - DPO)", isCorrect: false, rationale: "Esto aproxima la caja atrapada." }
+    ]
+  },
+  {
+    question: "¿Cuál de estas palancas NO se menciona para reducir la caja atrapada?",
+    hint: "Busque la que no sea financiera o de plazos.",
+    options: [
+      { label: "A", text: "Anticipar la cobranza mediante factoring.", isCorrect: false, rationale: "Es una opción evaluada por el modelo." },
+      { label: "B", text: "Aumentar el gasto en marketing para más volumen.", isCorrect: true, rationale: "El documento se enfoca en condiciones comerciales, no en marketing." },
+      { label: "C", text: "Renegociar plazos con clientes para reducir el DSO.", isCorrect: false, rationale: "Es una palanca clave." },
+      { label: "D", text: "Ampliar líneas de crédito en TDC.", isCorrect: false, rationale: "Permitiría aprovechar el financiamiento natural." }
+    ]
+  },
+  {
+    question: "¿Qué supuesto utiliza el modelo para el día de costo en Contrato Propio (CP)?",
+    hint: "Promedio de un mes de 31 días.",
+    options: [
+      { label: "A", text: "7 días antes del check-in.", isCorrect: false, rationale: "Se asume el check-in como momento de cobro." },
+      { label: "B", text: "La fecha exacta de cada reserva.", isCorrect: false, rationale: "El modelo usa promedios agregados." },
+      { label: "C", text: "El primer día del mes.", isCorrect: false, rationale: "Asume distribución uniforme." },
+      { label: "D", text: "Fija la causación en el día 15.5.", isCorrect: true, rationale: "Es el centro de gravedad del mes." }
+    ]
+  },
+  {
+    question: "Sobre la relación entre el modelo y el flujo quincenal:",
+    hint: "Dos lentes para la misma realidad.",
+    options: [
+      { label: "A", text: "El modelo sustituye al flujo quincenal.", isCorrect: false, rationale: "Son herramientas complementarias." },
+      { label: "B", text: "Ambos deben coincidir en orden de magnitud.", isCorrect: true, rationale: "Miden lo mismo desde ángulos diferentes." },
+      { label: "C", text: "El flujo quincenal usa promedios mensuales.", isCorrect: false, rationale: "El flujo quincenal es detallado día a día." },
+      { label: "D", text: "El modelo decide qué facturas pagar mañana.", isCorrect: false, rationale: "Esa es tarea operativa del flujo quincenal." }
+    ]
+  },
+  {
+    question: "¿Cuál es el DPO ideal de Amex si hubiera cupo suficiente?",
+    hint: "Cierre fin de mes y vencimiento día 20 del siguiente.",
+    options: [
+      { label: "A", text: "35 días", isCorrect: true, rationale: "Financiamiento promedio: 15 días del mes + 20 post-cierre." },
+      { label: "B", text: "14 días", isCorrect: false, rationale: "Ciclo típico de Wex." },
+      { label: "C", text: "1 día", isCorrect: false, rationale: "DPO real actual por falta de cupo." },
+      { label: "D", text: "60 días", isCorrect: false, rationale: "Ninguna tarjeta ofrece tanto ciclo natural." }
+    ]
+  }
+];
+
+let currentQ = 0, correctCount = 0, answered = false;
+
+function renderQuestion() {
+  const qData = quizData[currentQ];
+  const container = document.getElementById('quiz-container');
+  container.innerHTML = `
+    <div class="question active">
+      <div class="q-header">
+        <span class="q-number">Pregunta ${currentQ + 1}</span>
+        <span class="q-of">/ ${quizData.length}</span>
+      </div>
+      <div class="q-text">${qData.question}</div>
+      <div class="hint-box" id="hint-box">
+        <button class="hint-toggle" onclick="document.getElementById('hint-box').classList.toggle('show')">💡 Pista</button>
+        <div class="hint-content">${qData.hint}</div>
+      </div>
+      <div class="options">
+        ${qData.options.map(opt => `
+          <div class="option-wrapper">
+            <button class="option" onclick="selectOption(this, ${opt.isCorrect})" data-rationale="${opt.rationale}">
+              <span class="opt-label">${opt.label}</span>
+              <span class="opt-text">${opt.text}</span>
+            </button>
+            <div class="option-feedback hidden">
+              <div class="feedback-status"></div>
+              <div class="feedback-rationale">${opt.rationale}</div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+      <button class="next-btn hidden" id="next-btn" onclick="nextQuestion()">Siguiente Pregunta →</button>
+    </div>
+  `;
+  updateProgress();
+}
+
+function selectOption(btn, isCorrect) {
+  if (answered) return;
+  answered = true;
+  if (isCorrect) correctCount++;
+
+  const options = document.querySelectorAll('.option');
+  options.forEach(opt => {
+    opt.classList.add('disabled');
+    const isThisCorrect = opt.querySelector('.opt-label').innerText === btn.querySelector('.opt-label').innerText ? isCorrect : (opt.parentElement.querySelector('.feedback-rationale').innerText === quizData[currentQ].options.find(o => o.isCorrect).rationale);
+    
+    if (opt === btn) {
+      opt.classList.add(isCorrect ? 'correct' : 'incorrect');
+    } else if (opt.parentElement.querySelector('.feedback-rationale').innerText === quizData[currentQ].options.find(o => o.isCorrect).rationale) {
+      opt.classList.add('show-correct');
+    }
+    
+    const feedback = opt.parentElement.querySelector('.option-feedback');
+    feedback.classList.remove('hidden');
+    const isOptCorrect = opt.classList.contains('correct') || opt.classList.contains('show-correct');
+    feedback.classList.add(isOptCorrect ? 'correct-feedback' : 'incorrect-feedback');
+    feedback.querySelector('.feedback-status').innerHTML = isOptCorrect ? '✓ Correcto' : '✗ Incorrecto';
+  });
+
+  document.getElementById('next-btn').classList.remove('hidden');
+  if (currentQ === quizData.length - 1) document.getElementById('next-btn').innerText = "Ver Resultados";
+}
+
+function nextQuestion() {
+  answered = false;
+  currentQ++;
+  if (currentQ >= quizData.length) {
+    showResults();
+  } else {
+    renderQuestion();
+  }
+}
+
+function updateProgress() {
+  document.querySelector('.progress-fill').style.width = (currentQ / quizData.length * 100) + '%';
+}
+
+function showResults() {
+  document.getElementById('quiz-container').innerHTML = '';
+  document.getElementById('results').classList.add('active');
+  const pct = Math.round((correctCount / quizData.length) * 100);
+  document.getElementById('score').innerText = pct + '%';
+  document.getElementById('score-text').innerText = `Has acertado ${correctCount} de ${quizData.length} preguntas.`;
+}
+
+function restart() {
+  currentQ = 0; correctCount = 0; answered = false;
+  document.getElementById('results').classList.remove('active');
+  renderQuestion();
+}
+
+renderQuestion();
+</script>
+</body>
+</html>
